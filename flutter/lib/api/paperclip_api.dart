@@ -1,0 +1,131 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:http/http.dart' as http;
+
+import '../models/paperclip_models.dart';
+
+const String defaultPaperclipBaseUrl = 'http://127.0.0.1:3100';
+
+class PaperclipApiException implements Exception {
+  const PaperclipApiException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class PaperclipApi {
+  PaperclipApi({required this.baseUrl, this.token});
+
+  final String baseUrl;
+  final String? token;
+
+  Map<String, String> get _headers {
+    final headers = <String, String>{
+      'accept': 'application/json',
+      'content-type': 'application/json',
+    };
+    if (token != null && token!.trim().isNotEmpty) {
+      headers['authorization'] = 'Bearer ${token!.trim()}';
+    }
+    return headers;
+  }
+
+  Uri _uri(String path) {
+    final root = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    return Uri.parse('$root$path');
+  }
+
+  dynamic _decode(http.Response response) {
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (response.body.isEmpty) return null;
+      return jsonDecode(response.body);
+    }
+    String message = 'Request failed (${response.statusCode})';
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map) {
+        message = (decoded['error'] ?? decoded['message'] ?? message).toString();
+      }
+    } catch (_) {}
+    throw PaperclipApiException(message);
+  }
+
+  Future<dynamic> _get(String path) async {
+    final response = await http.get(_uri(path), headers: _headers);
+    return _decode(response);
+  }
+
+  Future<dynamic> _post(String path, Object body) async {
+    final response = await http.post(
+      _uri(path),
+      headers: _headers,
+      body: jsonEncode(body),
+    );
+    return _decode(response);
+  }
+
+  Future<List<Company>> getCompanies() async {
+    final data = await _get('/api/companies');
+    if (data is! List) return const <Company>[];
+    return data
+        .whereType<Map>()
+        .map((item) => Company.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  Future<List<Issue>> getIssues(String companyId) async {
+    final data = await _get('/api/companies/$companyId/issues?limit=200');
+    if (data is! List) return const <Issue>[];
+    return data
+        .whereType<Map>()
+        .map((item) => Issue.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  Future<List<Agent>> getAgents(String companyId) async {
+    final data = await _get('/api/companies/$companyId/agents');
+    if (data is! List) return const <Agent>[];
+    return data
+        .whereType<Map>()
+        .map((item) => Agent.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  Future<List<IssueComment>> getComments(String issueId) async {
+    final data = await _get('/api/issues/$issueId/comments');
+    if (data is! List) return const <IssueComment>[];
+    return data
+        .whereType<Map>()
+        .map((item) => IssueComment.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+  }
+
+  Future<IssueComment> addComment(String issueId, String body) async {
+    final data = await _post('/api/issues/$issueId/comments', {
+      'clientRequestId': _uuidV4(),
+      'body': body,
+    });
+    if (data is Map) {
+      return IssueComment.fromJson(Map<String, dynamic>.from(data));
+    }
+    return IssueComment(id: '', body: body, authorType: 'user', createdAt: null);
+  }
+}
+
+String _uuidV4() {
+  final random = Random.secure();
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+  return [
+    hex.substring(0, 8),
+    hex.substring(8, 12),
+    hex.substring(12, 16),
+    hex.substring(16, 20),
+    hex.substring(20, 32),
+  ].join('-');
+}
