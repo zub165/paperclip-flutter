@@ -1,11 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../api/paperclip_api.dart';
 import '../models/paperclip_models.dart';
 
 class AppState extends ChangeNotifier {
-  AppState() : _api = PaperclipApi(baseUrl: defaultPaperclipBaseUrl);
+  AppState() : _api = PaperclipApi(baseUrl: defaultPaperclipBaseUrl) {
+    _refreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (navIndex == 1 && company != null && !loading) {
+        loadCompanyData();
+      }
+    });
+  }
 
+  Timer? _refreshTimer;
   PaperclipApi _api;
 
   PaperclipApi get api => _api;
@@ -145,11 +154,25 @@ class AppState extends ChangeNotifier {
     await loadCompanies();
   }
 
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
   String? agentName(String? agentId) {
     if (agentId == null || agentId.isEmpty) return null;
     for (final agent in agents) {
       if (agent.id == agentId) return agent.name;
     }
     return agentId.substring(0, agentId.length < 8 ? agentId.length : 8);
+  }
+
+  String? agentRouting(String? agentId) {
+    if (agentId == null || agentId.isEmpty) return null;
+    for (final agent in agents) {
+      if (agent.id == agentId) return agent.routingLabel;
+    }
+    return null;
   }
 }

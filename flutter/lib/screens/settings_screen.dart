@@ -113,6 +113,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        Card(
+          color: PaperclipTheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: PaperclipTheme.border),
+          ),
+          child: const Padding(
+            padding: EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Fallback routing',
+                  style: TextStyle(
+                    color: PaperclipTheme.foreground,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'GPT → DeepSeek V4 Pro → LAN llama3.2 → local qwen2.5-coder → GPT when quota resets. The board refreshes agent routing every 15 seconds.',
+                  style: TextStyle(color: PaperclipTheme.muted, height: 1.5),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }

@@ -54,6 +54,8 @@ class Agent {
     required this.status,
     required this.adapterType,
     required this.model,
+    required this.provider,
+    required this.runtimeProvider,
   });
 
   final String id;
@@ -61,15 +63,28 @@ class Agent {
   final String status;
   final String adapterType;
   final String? model;
+  final String? provider;
+  final String? runtimeProvider;
+
+  String get routingLabel {
+    final resolvedModel = model ?? 'no model';
+    final resolvedProvider = provider ?? runtimeProvider;
+    if (resolvedProvider == null || resolvedProvider.isEmpty) return resolvedModel;
+    return '$resolvedProvider/$resolvedModel';
+  }
 
   factory Agent.fromJson(Map<String, dynamic> json) {
     final adapterConfig = json['adapterConfig'];
+    final runtimeConfig = json['runtimeConfig'];
+    final aiConnection = runtimeConfig is Map ? runtimeConfig['aiConnection'] : null;
     return Agent(
       id: (json['id'] ?? '').toString(),
       name: (json['name'] ?? 'Unnamed agent').toString(),
       status: (json['status'] ?? 'idle').toString(),
       adapterType: (json['adapterType'] ?? '').toString(),
       model: adapterConfig is Map ? adapterConfig['model']?.toString() : null,
+      provider: adapterConfig is Map ? adapterConfig['provider']?.toString() : null,
+      runtimeProvider: aiConnection is Map ? aiConnection['provider']?.toString() : null,
     );
   }
 }

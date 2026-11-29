@@ -80,6 +80,15 @@ class IssuesScreen extends StatelessWidget {
                         '${state.issues.length} issues · ${state.agents.length} agents',
                         style: const TextStyle(color: PaperclipTheme.muted, fontSize: 12),
                       ),
+                      const SizedBox(height: 4),
+                      Text(
+                        state.agents.isEmpty
+                            ? 'No routing data'
+                            : state.agents.map((agent) => '${agent.name}: ${agent.routingLabel}').join(' · '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: PaperclipTheme.primary, fontSize: 11),
+                      ),
                     ],
                   ),
                 ),
@@ -156,7 +165,9 @@ class IssuesScreen extends StatelessWidget {
                           ],
                         ),
                         subtitle: Text(
-                          '${state.agentName(issue.assigneeAgentId) ?? 'Unassigned'} · ${issue.priority}',
+                          '${state.agentName(issue.assigneeAgentId) ?? 'Unassigned'} · ${state.agentRouting(issue.assigneeAgentId) ?? 'no model'} · ${issue.priority}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: PaperclipTheme.muted, fontSize: 11),
                         ),
                         trailing: StatusBadge(status: issue.status),

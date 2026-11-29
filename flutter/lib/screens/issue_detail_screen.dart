@@ -67,6 +67,9 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
                     _MetaChip(
                       label: widget.state.agentName(issue.assigneeAgentId) ?? 'Unassigned',
                     ),
+                    _MetaChip(
+                      label: widget.state.agentRouting(issue.assigneeAgentId) ?? 'no model',
+                    ),
                   ],
                 ),
                 const SizedBox(height: 20),
