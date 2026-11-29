@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/paperclip_models.dart';
 
-const String defaultPaperclipBaseUrl = 'http://127.0.0.1:3100';
+const String defaultPaperclipBaseUrl = kIsWeb ? '' : 'http://127.0.0.1:3100';
 
 class PaperclipApiException implements Exception {
   const PaperclipApiException(this.message);
