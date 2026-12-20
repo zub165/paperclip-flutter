@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/companies_screen.dart';
+import 'screens/issue_detail_screen.dart';
 import 'screens/issues_screen.dart';
 import 'screens/settings_screen.dart';
 import 'state/app_state.dart';
@@ -24,7 +25,7 @@ class _PaperclipAppState extends State<PaperclipApp> {
   @override
   void initState() {
     super.initState();
-    state.loadCompanies();
+    state.restoreEndpoint().then((_) => state.loadCompanies());
   }
 
   @override
@@ -53,6 +54,7 @@ class PaperclipShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    final detailOpen = _index == 1 && state.issue != null;
     final labels = const <String>['Companies', 'Issues', 'Settings'];
     final icons = const <IconData>[
       Icons.business_outlined,
@@ -67,18 +69,33 @@ class PaperclipShell extends StatelessWidget {
 
     final view = switch (_index) {
       0 => CompaniesScreen(state: state),
-      1 => IssuesScreen(state: state),
+      1 => detailOpen
+          ? IssueDetailScreen(key: ValueKey(state.issue!.id), state: state, issue: state.issue!)
+          : IssuesScreen(state: state),
       _ => SettingsScreen(state: state),
     };
 
-    return Scaffold(
+    return PopScope(
+      canPop: !detailOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && detailOpen) state.closeIssue();
+      },
+      child: Scaffold(
       appBar: AppBar(
-        title: const Text('Paperclip'),
+        automaticallyImplyLeading: false,
+        title: Text(detailOpen ? (state.issue?.identifier ?? 'Issue') : 'Paperclip'),
+        leading: detailOpen ? IconButton(
+          icon: const Icon(Icons.arrow_back),
+          tooltip: 'Back to issues',
+          onPressed: state.closeIssue,
+        ) : null,
         actions: [
           IconButton(
             tooltip: 'Refresh',
             onPressed: () {
-              if (_index == 0) {
+              if (detailOpen) {
+                state.loadComments();
+              } else if (_index == 0) {
                 state.loadCompanies();
               } else if (_index == 1) {
                 state.loadCompanyData();
@@ -139,6 +156,7 @@ class PaperclipShell extends StatelessWidget {
                 );
               }),
             ),
+      ),
     );
   }
 }

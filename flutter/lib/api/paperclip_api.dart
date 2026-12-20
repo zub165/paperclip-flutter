@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -18,10 +19,17 @@ class PaperclipApiException implements Exception {
 }
 
 class PaperclipApi {
-  PaperclipApi({required this.baseUrl, this.token});
+  PaperclipApi({
+    required this.baseUrl,
+    this.token,
+    http.Client? client,
+    this.requestTimeout = const Duration(seconds: 20),
+  }) : _client = client ?? http.Client();
 
   final String baseUrl;
   final String? token;
+  final Duration requestTimeout;
+  final http.Client _client;
 
   Map<String, String> get _headers {
     final headers = <String, String>{
@@ -44,6 +52,11 @@ class PaperclipApi {
       if (response.body.isEmpty) return null;
       return jsonDecode(response.body);
     }
+    if (baseUrl.isEmpty && response.statusCode == 404) {
+      throw const PaperclipApiException(
+        'No Paperclip server is running at this site. Open Settings and enter your server URL.',
+      );
+    }
     String message = 'Request failed (${response.statusCode})';
     try {
       final decoded = jsonDecode(response.body);
@@ -54,18 +67,26 @@ class PaperclipApi {
     throw PaperclipApiException(message);
   }
 
-  Future<dynamic> _get(String path) async {
-    final response = await http.get(_uri(path), headers: _headers);
+  String get _serverLabel => baseUrl.isEmpty ? 'this site' : baseUrl;
+
+  Future<dynamic> _send(Future<http.Response> Function() request) async {
+    final http.Response response;
+    try {
+      response = await request().timeout(requestTimeout);
+    } on TimeoutException {
+      throw PaperclipApiException('Paperclip server at $_serverLabel did not respond in time.');
+    } on http.ClientException {
+      throw PaperclipApiException('Cannot reach the Paperclip server at $_serverLabel. Check the URL in Settings.');
+    }
     return _decode(response);
   }
 
-  Future<dynamic> _post(String path, Object body) async {
-    final response = await http.post(
-      _uri(path),
-      headers: _headers,
-      body: jsonEncode(body),
-    );
-    return _decode(response);
+  Future<dynamic> _get(String path) {
+    return _send(() => _client.get(_uri(path), headers: _headers));
+  }
+
+  Future<dynamic> _post(String path, Object body) {
+    return _send(() => _client.post(_uri(path), headers: _headers, body: jsonEncode(body)));
   }
 
   Future<List<Company>> getCompanies() async {
@@ -96,7 +117,7 @@ class PaperclipApi {
   }
 
   Future<List<IssueComment>> getComments(String issueId) async {
-    final data = await _get('/api/issues/$issueId/comments');
+    final data = await _get('/api/issues/$issueId/comments?order=asc');
     if (data is! List) return const <IssueComment>[];
     return data
         .whereType<Map>()

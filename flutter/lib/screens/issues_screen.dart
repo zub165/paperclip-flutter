@@ -4,7 +4,6 @@ import '../models/paperclip_models.dart';
 import '../state/app_state.dart';
 import '../theme/paperclip_theme.dart';
 import '../widgets/status_badge.dart';
-import 'issue_detail_screen.dart';
 
 int _statusOrder(String status) {
   const order = <String>[
@@ -100,10 +99,10 @@ class IssuesScreen extends StatelessWidget {
               ],
             ),
           ),
-          if (state.loading && state.issues.isEmpty)
+          if (state.loading)
             const Padding(
-              padding: EdgeInsets.all(48),
-              child: Center(child: CircularProgressIndicator()),
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: LinearProgressIndicator(minHeight: 3),
             ),
           if (!state.loading && state.issues.isEmpty)
             const Padding(
@@ -171,14 +170,7 @@ class IssuesScreen extends StatelessWidget {
                           style: const TextStyle(color: PaperclipTheme.muted, fontSize: 11),
                         ),
                         trailing: StatusBadge(status: issue.status),
-                        onTap: () {
-                          state.openIssue(issue);
-                          Navigator.of(context).push<void>(
-                            MaterialPageRoute<void>(
-                              builder: (_) => IssueDetailScreen(state: state, issue: issue),
-                            ),
-                          );
-                        },
+                        onTap: () => state.openIssue(issue),
                       ),
                     ),
                   ),

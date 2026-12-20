@@ -10,31 +10,40 @@ class CompaniesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (state.loading && state.companies.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
     if (state.companies.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.business_outlined, size: 40, color: PaperclipTheme.muted),
-            const SizedBox(height: 12),
-            const Text('No companies found', style: TextStyle(color: PaperclipTheme.foreground)),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: state.loadCompanies,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (state.loading) const LinearProgressIndicator(minHeight: 3),
+          Expanded(
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.business_outlined, size: 40, color: PaperclipTheme.muted),
+                  const SizedBox(height: 12),
+                  Text(
+                    state.loading ? 'Loading companies…' : 'No companies found',
+                    style: const TextStyle(color: PaperclipTheme.foreground),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: state.loading ? null : state.loadCompanies,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       );
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (state.loading) const LinearProgressIndicator(minHeight: 3),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Row(

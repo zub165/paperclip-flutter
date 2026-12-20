@@ -27,24 +27,25 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty || widget.state.sending) return;
-    await widget.state.postComment(text);
-    if (widget.state.error == null) {
+    final saved = await widget.state.postComment(text);
+    if (saved && mounted) {
       _controller.clear();
     }
+  }
+
+  static String _formatTimestamp(String raw) {
+    final parsed = DateTime.tryParse(raw);
+    if (parsed == null) return raw;
+    final local = parsed.toLocal();
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${local.year}-${two(local.month)}-${two(local.day)} ${two(local.hour)}:${two(local.minute)}';
   }
 
   @override
   Widget build(BuildContext context) {
     final issue = widget.issue;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          issue.identifier.isEmpty ? 'Issue' : issue.identifier,
-          style: const TextStyle(fontFamily: 'monospace'),
-        ),
-      ),
-      body: Column(
-        children: [
+    return Column(
+      children: [
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
@@ -144,9 +145,7 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
                               const Spacer(),
                               if (comment.createdAt != null)
                                 Text(
-                                  comment.createdAt!.length > 16
-                                      ? comment.createdAt!.substring(0, 16).replaceFirst('T', ' ')
-                                      : comment.createdAt!,
+                                  _formatTimestamp(comment.createdAt!),
                                   style: const TextStyle(
                                     color: PaperclipTheme.muted,
                                     fontSize: 11,
@@ -207,8 +206,7 @@ class _IssueDetailScreenState extends State<IssueDetailScreen> {
               ),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
