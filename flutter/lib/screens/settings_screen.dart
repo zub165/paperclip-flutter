@@ -174,7 +174,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 SizedBox(height: 8),
                 Text(
-                  'GPT → DeepSeek V4 Pro → LAN llama3.2 → local qwen2.5-coder → GPT when quota resets. The board refreshes agent routing every 15 seconds.',
+                  'Mac mini Ollama (qwen2.5:7b) → DeepSeek V4 Pro → ChatGPT. The fallback watcher re-checks the Mac mini every minute; the board refreshes agent routing every 15 seconds.',
                   style: TextStyle(color: PaperclipTheme.muted, height: 1.5),
                 ),
               ],
