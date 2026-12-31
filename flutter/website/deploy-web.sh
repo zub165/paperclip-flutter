@@ -24,7 +24,8 @@ git -C "$PAGES_REPO" pull --rebase --quiet
 DEST="$PAGES_REPO/$SLUG"
 mkdir -p "$DEST"
 cp website/index.html website/privacy.html website/support.html website/delete.html \
-   website/pay.html website/paypal-config.js website/site.css "$DEST/"
+   website/pay.html website/paypal-config.js website/site.css \
+   website/flyer.html website/flyer.jpg "$DEST/"
 cp web/favicon.png "$DEST/favicon.png"
 touch "$PAGES_REPO/.nojekyll"
 
