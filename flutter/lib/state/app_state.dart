@@ -35,7 +35,11 @@ class AppState extends ChangeNotifier {
 
   bool loading = false;
   bool sending = false;
+  bool connecting = false;
   String? error;
+  RoutingStatus routing = RoutingStatus.offline();
+  List<AiConnection> connections = const <AiConnection>[];
+  String llamaBaseUrl = 'http://192.168.4.113:11434';
 
   // Responses that arrive after a newer request of the same kind are dropped,
   // so switching issue/company/endpoint mid-request never shows stale data.
@@ -245,6 +249,8 @@ class AppState extends ChangeNotifier {
     issues = const <Issue>[];
     agents = const <Agent>[];
     comments = const <IssueComment>[];
+    connections = const <AiConnection>[];
+    routing = RoutingStatus.offline();
     error = null;
     notifyListeners();
   }
@@ -275,6 +281,257 @@ class AppState extends ChangeNotifier {
     error = null;
     notifyListeners();
     await loadCompanies();
+    await loadRouting();
+  }
+
+  Future<void> loadRouting() async {
+    try {
+      routing = await _api.getRoutingStatus();
+      if (routing.llamaBaseUrl.isNotEmpty) llamaBaseUrl = routing.llamaBaseUrl;
+      final selected = company ?? (companies.isNotEmpty ? companies.first : null);
+      if (selected != null) {
+        connections = await _api.getAiConnections(selected.id);
+      }
+      notifyListeners();
+    } catch (exception) {
+      error = _message(exception);
+      notifyListeners();
+    }
+  }
+
+  Map<String, dynamic> _instructionFields(Map<String, dynamic> adapterConfig) {
+    final fields = <String, dynamic>{};
+    for (final key in [
+      'graceSec',
+      'timeoutSec',
+      'instructionsFilePath',
+      'instructionsRootPath',
+      'instructionsEntryFile',
+      'instructionsBundleMode',
+    ]) {
+      if (adapterConfig[key] != null) fields[key] = adapterConfig[key];
+    }
+    return fields;
+  }
+
+  Map<String, dynamic> _llamaBody(Map<String, dynamic> agent) {
+    final previous = agent['adapterConfig'] is Map ? Map<String, dynamic>.from(agent['adapterConfig'] as Map) : <String, dynamic>{};
+    return {
+      'adapterType': 'opencode_local',
+      'runner': 'legacy',
+      'adapterConfig': {
+        'command': previous['command'] ?? '/Users/zubairmalik/.opencode/bin/opencode',
+        'model': 'ollama/qwen2.5:7b',
+        'dangerouslySkipPermissions': true,
+        'env': {'OPENCODE_ALLOW_ALL_MODELS': '1'},
+        ..._instructionFields(previous),
+      },
+      'runtimeConfig': {
+        'heartbeat': {'enabled': false, 'maxConcurrentRuns': 20},
+      },
+      'replaceAdapterConfig': true,
+    };
+  }
+
+  Map<String, dynamic> _deepseekBody(Map<String, dynamic> agent, AiConnection connection) {
+    final previous = agent['adapterConfig'] is Map ? Map<String, dynamic>.from(agent['adapterConfig'] as Map) : <String, dynamic>{};
+    return {
+      'adapterType': 'opencode_local',
+      'runner': 'legacy',
+      'adapterConfig': {
+        'command': previous['command'] ?? '/Users/zubairmalik/.opencode/bin/opencode',
+        'model': 'paperclip/deepseek-v4-pro',
+        'dangerouslySkipPermissions': true,
+        'env': {'OPENCODE_ALLOW_ALL_MODELS': '1'},
+        ..._instructionFields(previous),
+      },
+      'runtimeConfig': {
+        'heartbeat': {'enabled': false, 'maxConcurrentRuns': 20},
+        'aiConnection': {
+          'provider': 'openai',
+          'method': 'api_key',
+          'mode': 'shared',
+          'connectionId': connection.id,
+          'grantId': connection.grantId,
+        },
+      },
+      'replaceAdapterConfig': true,
+    };
+  }
+
+  Map<String, dynamic> _chatGptBody(Map<String, dynamic> agent) {
+    final previous = agent['adapterConfig'] is Map ? Map<String, dynamic>.from(agent['adapterConfig'] as Map) : <String, dynamic>{};
+    return {
+      'adapterType': 'paperclip_runner',
+      'runner': 'paperclip',
+      'adapterConfig': {
+        'model': 'gpt-5.6-sol',
+        'provider': 'codex',
+        'env': <String, dynamic>{},
+        'acpxPermissionMode': 'approve-all',
+        'codexPermissionMode': 'never',
+        'opencodePermissionMode': 'allow',
+        ..._instructionFields(previous),
+      },
+      'runtimeConfig': {
+        'heartbeat': {'enabled': false, 'maxConcurrentRuns': 20},
+        'aiConnection': {'mode': 'responsible_user', 'method': 'subscription', 'provider': 'openai'},
+      },
+      'replaceAdapterConfig': true,
+    };
+  }
+
+  Map<String, dynamic> _connectionBody(Map<String, dynamic> agent, AiConnection connection) {
+    if (connection.isDeepseek) return _deepseekBody(agent, connection);
+    if (connection.isChatGpt) return _chatGptBody(agent);
+    final previous = agent['adapterConfig'] is Map ? Map<String, dynamic>.from(agent['adapterConfig'] as Map) : <String, dynamic>{};
+    final model = connection.provider == 'openrouter' ? 'openrouter/auto' : (previous['model']?.toString() ?? 'gpt-5.6-sol');
+    return {
+      'adapterType': connection.provider == 'anthropic' ? 'claude_local' : 'opencode_local',
+      'runner': 'legacy',
+      'adapterConfig': {
+        'command': previous['command'] ?? '/Users/zubairmalik/.opencode/bin/opencode',
+        'model': model,
+        'dangerouslySkipPermissions': true,
+        'env': {'OPENCODE_ALLOW_ALL_MODELS': '1'},
+        ..._instructionFields(previous),
+      },
+      'runtimeConfig': {
+        'heartbeat': {'enabled': false, 'maxConcurrentRuns': 20},
+        'aiConnection': {
+          'provider': connection.provider,
+          'method': connection.method,
+          'mode': 'shared',
+          'connectionId': connection.id,
+          'grantId': connection.grantId,
+        },
+      },
+      'replaceAdapterConfig': true,
+    };
+  }
+
+  Future<void> _applyModeToAgents(String mode, {AiConnection? connection}) async {
+    final targets = companies.isEmpty ? (company == null ? const <Company>[] : <Company>[company!]) : companies;
+    if (targets.isEmpty) {
+    await loadCompanies();
+    await loadRouting();
+  }
+    final companiesToUse = companies.isEmpty ? targets : companies;
+    var updated = 0;
+    for (final item in companiesToUse) {
+      final companyConnections = await _api.getAiConnections(item.id);
+      AiConnection? deepseek = connection;
+      if (deepseek == null) {
+        for (final entry in companyConnections) {
+          if (entry.isDeepseek && entry.status == 'connected') {
+            deepseek = entry;
+            break;
+          }
+        }
+      }
+      final agents = await _api.getAgents(item.id);
+      for (final agent in agents) {
+        final current = await _api.getAgent(agent.id);
+        late final Map<String, dynamic> body;
+        if (mode == 'llama') {
+          body = _llamaBody(current);
+        } else if (mode == 'deepseek') {
+          body = deepseek == null ? _llamaBody(current) : _deepseekBody(current, deepseek);
+        } else if (mode == 'openai') {
+          body = _chatGptBody(current);
+        } else if (mode == 'manual') {
+          body = connection == null ? _llamaBody(current) : _connectionBody(current, connection);
+        } else if (deepseek != null && routing.deepseek.available && !routing.llama.available) {
+          body = _deepseekBody(current, deepseek);
+        } else {
+          body = _llamaBody(current);
+        }
+        await _api.patchAgent(agent.id, body);
+        await _api.clearAgentError(agent.id);
+        updated++;
+      }
+    }
+    if (updated == 0) {
+      throw Exception('No agents found to connect. Choose a company after the Paperclip server is reachable.');
+    }
+  }
+
+  Future<void> connectProvider(String mode, {AiConnection? connection, String? llamaUrl}) async {
+    connecting = true;
+    error = null;
+    notifyListeners();
+    try {
+      if (llamaUrl != null && llamaUrl.trim().isNotEmpty) llamaBaseUrl = llamaUrl.trim();
+      try {
+        routing = await _api.connectRouting(
+          mode: mode,
+          llamaBaseUrl: llamaBaseUrl,
+          connectionId: connection?.id,
+          grantId: connection?.grantId,
+        );
+      } catch (_) {
+        await _applyModeToAgents(mode == 'auto' ? (routing.llama.available ? 'llama' : (routing.deepseek.available ? 'deepseek' : 'openai')) : mode, connection: connection);
+        routing = RoutingStatus(
+          preferredMode: mode,
+          mode: mode == 'auto' ? routing.mode : mode,
+          llamaBaseUrl: llamaBaseUrl,
+          llama: routing.llama,
+          deepseek: routing.deepseek,
+          openai: routing.openai,
+          watcherReachable: false,
+          updatedAt: DateTime.now().toIso8601String(),
+        );
+      }
+      if (company != null) await loadCompanyData(silent: true);
+      await loadRouting();
+    } catch (exception) {
+      error = _message(exception);
+    }
+    connecting = false;
+    notifyListeners();
+  }
+
+  Future<void> addProviderConnection({
+    required String name,
+    required String provider,
+    required String apiKey,
+    String? baseUrl,
+  }) async {
+    final selected = company ?? (companies.isNotEmpty ? companies.first : null);
+    if (selected == null) {
+      error = 'Connect to a Paperclip server and choose a company first.';
+      notifyListeners();
+      return;
+    }
+    connecting = true;
+    error = null;
+    notifyListeners();
+    try {
+      final routing = baseUrl == null || baseUrl.trim().isEmpty
+          ? null
+          : {
+              'kind': 'gateway',
+              'protocol': 'chat',
+              'baseUrl': baseUrl.trim(),
+              'auth': 'bearer',
+              'models': <Map<String, String>>[],
+            };
+      await _api.createAiConnection(selected.id, {
+        'provider': provider,
+        'method': 'api_key',
+        'name': name.trim().isEmpty ? provider : name.trim(),
+        'ownership': 'shared',
+        'apiKey': apiKey.trim(),
+        'routing': ?routing,
+        'allAgents': false,
+        'agentIds': <String>[],
+      });
+      await loadRouting();
+    } catch (exception) {
+      error = _message(exception);
+    }
+    connecting = false;
+    notifyListeners();
   }
 
   @override

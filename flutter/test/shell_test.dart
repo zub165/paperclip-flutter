@@ -30,6 +30,21 @@ class _ScriptedApi extends PaperclipApi {
   Future<List<Agent>> getAgents(String companyId) async => const <Agent>[];
 
   @override
+  Future<RoutingStatus> getRoutingStatus() async => RoutingStatus.offline();
+
+  @override
+  Future<List<AiConnection>> getAiConnections(String companyId) async => const <AiConnection>[];
+
+  @override
+  Future<Map<String, dynamic>> getAgent(String agentId) async => <String, dynamic>{'id': agentId};
+
+  @override
+  Future<void> patchAgent(String agentId, Map<String, dynamic> body) async {}
+
+  @override
+  Future<void> clearAgentError(String agentId) async {}
+
+  @override
   Future<List<IssueComment>> getComments(String issueId) {
     if (commentsError != null) return Future.error(commentsError!);
     if (!deferComments) return Future.value(comments);
@@ -63,6 +78,9 @@ class _FakeAppState extends AppState {
 
   @override
   Future<void> loadCompanyData({bool silent = false}) async {}
+
+  @override
+  Future<void> loadRouting() async {}
 
   @override
   Future<void> selectCompany(Company selected) async {
@@ -140,6 +158,7 @@ void main() {
       find.text('Point the client at a running Paperclip server.'),
       findsOneWidget,
     );
+    expect(find.text('AI providers'), findsOneWidget);
 
     state.setNav(0);
     await tester.pump();
@@ -179,6 +198,8 @@ void main() {
       find.text('Point the client at a running Paperclip server.'),
       findsOneWidget,
     );
+    expect(find.text('Mac mini Llama'), findsWidgets);
+    expect(find.text('Connect'), findsWidgets);
     expect(find.byType(NavigationRail), findsOneWidget);
     state.dispose();
   });

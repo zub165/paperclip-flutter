@@ -25,7 +25,10 @@ class _PaperclipAppState extends State<PaperclipApp> {
   @override
   void initState() {
     super.initState();
-    state.restoreEndpoint().then((_) => state.loadCompanies());
+    state.restoreEndpoint().then((_) async {
+      await state.loadCompanies();
+      await state.loadRouting();
+    });
   }
 
   @override
@@ -99,6 +102,8 @@ class PaperclipShell extends StatelessWidget {
                 state.loadCompanies();
               } else if (_index == 1) {
                 state.loadCompanyData();
+              } else if (_index == 2) {
+                state.loadRouting();
               }
             },
             icon: const Icon(Icons.refresh),

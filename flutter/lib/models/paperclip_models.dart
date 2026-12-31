@@ -89,6 +89,110 @@ class Agent {
   }
 }
 
+class AiConnection {
+  const AiConnection({
+    required this.id,
+    required this.grantId,
+    required this.provider,
+    required this.method,
+    required this.name,
+    required this.status,
+    required this.routingBaseUrl,
+  });
+
+  final String id;
+  final String grantId;
+  final String provider;
+  final String method;
+  final String name;
+  final String status;
+  final String? routingBaseUrl;
+
+  bool get isDeepseek =>
+      (routingBaseUrl ?? '').toLowerCase().contains('deepseek.com') ||
+      name.toLowerCase().contains('deepseek');
+
+  bool get isChatGpt => provider == 'openai' && method == 'subscription';
+
+  factory AiConnection.fromJson(Map<String, dynamic> json) {
+    final routing = json['routing'];
+    return AiConnection(
+      id: (json['id'] ?? '').toString(),
+      grantId: (json['grantId'] ?? '').toString(),
+      provider: (json['provider'] ?? '').toString(),
+      method: (json['method'] ?? '').toString(),
+      name: (json['name'] ?? json['accountLabel'] ?? 'Connection').toString(),
+      status: (json['status'] ?? '').toString(),
+      routingBaseUrl: routing is Map ? routing['baseUrl']?.toString() : null,
+    );
+  }
+}
+
+class ProviderProbe {
+  const ProviderProbe({required this.available, this.detail, this.model});
+
+  final bool available;
+  final String? detail;
+  final String? model;
+
+  factory ProviderProbe.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const ProviderProbe(available: false);
+    return ProviderProbe(
+      available: json['available'] == true,
+      detail: json['detail']?.toString(),
+      model: json['model']?.toString(),
+    );
+  }
+}
+
+class RoutingStatus {
+  const RoutingStatus({
+    required this.preferredMode,
+    required this.mode,
+    required this.llamaBaseUrl,
+    required this.llama,
+    required this.deepseek,
+    required this.openai,
+    required this.watcherReachable,
+    required this.updatedAt,
+  });
+
+  final String preferredMode;
+  final String? mode;
+  final String llamaBaseUrl;
+  final ProviderProbe llama;
+  final ProviderProbe deepseek;
+  final ProviderProbe openai;
+  final bool watcherReachable;
+  final String? updatedAt;
+
+  factory RoutingStatus.fromJson(Map<String, dynamic> json, {required bool watcherReachable}) {
+    return RoutingStatus(
+      preferredMode: (json['preferredMode'] ?? 'auto').toString(),
+      mode: json['mode']?.toString(),
+      llamaBaseUrl: (json['llamaBaseUrl'] ?? 'http://192.168.4.113:11434').toString(),
+      llama: ProviderProbe.fromJson(json['llama'] is Map ? Map<String, dynamic>.from(json['llama'] as Map) : null),
+      deepseek: ProviderProbe.fromJson(json['deepseek'] is Map ? Map<String, dynamic>.from(json['deepseek'] as Map) : null),
+      openai: ProviderProbe.fromJson(json['openai'] is Map ? Map<String, dynamic>.from(json['openai'] as Map) : null),
+      watcherReachable: watcherReachable,
+      updatedAt: json['updatedAt']?.toString(),
+    );
+  }
+
+  factory RoutingStatus.offline({String llamaBaseUrl = 'http://192.168.4.113:11434'}) {
+    return RoutingStatus(
+      preferredMode: 'auto',
+      mode: null,
+      llamaBaseUrl: llamaBaseUrl,
+      llama: const ProviderProbe(available: false, detail: 'Routing service is not running'),
+      deepseek: const ProviderProbe(available: false),
+      openai: const ProviderProbe(available: false),
+      watcherReachable: false,
+      updatedAt: null,
+    );
+  }
+}
+
 class IssueComment {
   const IssueComment({
     required this.id,

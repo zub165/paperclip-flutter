@@ -47,6 +47,12 @@ void main() {
       );
     });
 
+    test('routing control URL follows the Paperclip host on port 11437', () {
+      final api = PaperclipApi(baseUrl: 'http://192.168.4.26:3100');
+      expect(api.routingControlUri().toString(), 'http://192.168.4.26:11437/status');
+      expect(api.routingControlUri('/connect').path, '/connect');
+    });
+
     test('a hung server fails with a readable error instead of loading forever', () async {
       final api = PaperclipApi(
         baseUrl: 'http://host',
